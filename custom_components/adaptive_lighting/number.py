@@ -1,6 +1,7 @@
-"""A per-switch intensity dial for Adaptive Lighting.
+"""FORK: a per-switch intensity dial for Adaptive Lighting.
 
-Adds one number entity per configuration, sitting alongside the Sleep Mode /
+This platform does not exist in upstream Adaptive Lighting. It adds one number
+entity per configuration, sitting alongside the Sleep Mode /
 Adapt Brightness / Adapt Color switches on the same device:
 
     number.adaptive_lighting_intensity_<name>

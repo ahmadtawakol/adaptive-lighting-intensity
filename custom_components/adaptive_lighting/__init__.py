@@ -32,7 +32,7 @@ from .switch import (
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["switch", "number"]  # "number" is the intensity dial
+PLATFORMS = ["switch", "number"]  # FORK: "number" is the intensity dial
 
 
 def _all_unique_names(value: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -122,7 +122,7 @@ async def async_update_options(hass: HomeAssistant, config_entry: ConfigEntry) -
 
 async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Unload a config entry."""
-    # Unload every platform: leaving the number entity loaded here would
+    # FORK: unload every platform: leaving the number entity loaded here would
     # strand it when the entry is removed or reloaded.
     unload_ok = await hass.config_entries.async_unload_platforms(
         config_entry,

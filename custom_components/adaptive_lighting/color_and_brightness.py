@@ -298,9 +298,9 @@ class SunLightSettings:
     sunrise_offset: datetime.timedelta = datetime.timedelta()
     sunset_offset: datetime.timedelta = datetime.timedelta()
     timezone: datetime.tzinfo = UTC
-    # 0-100. 100 is the normal adaptive behaviour; 0 is the intensity floor.
+    # FORK: 0-100. 100 is the normal adaptive behaviour; 0 is the intensity floor.
     intensity: float = 100.0
-    # What the dial's 0% end is. See `intensity_floor_is_sleep`.
+    # FORK: what the dial's 0% end is. See `intensity_floor_is_sleep`.
     intensity_floor: Literal["sleep", "minimum"] = "sleep"
 
     @cached_property
@@ -414,7 +414,7 @@ class SunLightSettings:
 
     @property
     def intensity_floor_is_sleep(self) -> bool:
-        """Whether the dial's 0% end is the sleep settings.
+        """FORK: whether the dial's 0% end is the sleep settings.
 
         `adapt_until_sleep` forces it, whatever `intensity_floor` says. With
         that option on, the adaptive colour temperature after sunset descends
@@ -434,7 +434,7 @@ class SunLightSettings:
         *,
         is_sleep: bool,
     ) -> tuple[float | None, int, tuple[int, int, int]]:
-        """Scale the adaptive result towards this switch's floor settings.
+        """FORK: scale the adaptive result towards this switch's floor settings.
 
         ``intensity`` is an interpolation factor, not a multiplier:
 

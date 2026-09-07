@@ -14,6 +14,7 @@ ICON_MAIN = "mdi:theme-light-dark"
 ICON_BRIGHTNESS = "mdi:brightness-4"
 ICON_COLOR_TEMP = "mdi:sun-thermometer"
 ICON_SLEEP = "mdi:sleep"
+# FORK
 ICON_INTENSITY = "mdi:brightness-percent"
 
 DOMAIN = "adaptive_lighting"
@@ -236,6 +237,7 @@ DOCS[CONF_ADAPT_UNTIL_SLEEP] = (
     "transitioning to these values after sunset. 🌙"
 )
 
+# FORK
 CONF_INTENSITY_FLOOR, DEFAULT_INTENSITY_FLOOR = "intensity_floor", "sleep"
 DOCS[CONF_INTENSITY_FLOOR] = (
     "What the bottom of the intensity dial means. `sleep` interpolates towards "
@@ -313,6 +315,7 @@ DOCS[CONF_EXPAND_LIGHT_GROUPS] = (
 SLEEP_MODE_SWITCH = "sleep_mode_switch"
 ADAPT_COLOR_SWITCH = "adapt_color_switch"
 ADAPT_BRIGHTNESS_SWITCH = "adapt_brightness_switch"
+# FORK
 INTENSITY_NUMBER = "intensity_number"
 PENDING_INTENSITY = "pending_intensity"
 DEFAULT_INTENSITY = 100.0
@@ -404,6 +407,7 @@ VALIDATION_TUPLES: list[tuple[str, Any, Any]] = [
     ),
     (CONF_SLEEP_TRANSITION, DEFAULT_SLEEP_TRANSITION, VALID_TRANSITION),
     (CONF_ADAPT_UNTIL_SLEEP, DEFAULT_ADAPT_UNTIL_SLEEP, bool),
+    # FORK
     (
         CONF_INTENSITY_FLOOR,
         DEFAULT_INTENSITY_FLOOR,

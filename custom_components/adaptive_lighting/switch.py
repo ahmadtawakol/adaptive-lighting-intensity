@@ -8,7 +8,7 @@ import hashlib
 import logging
 import zoneinfo
 from copy import deepcopy
-from dataclasses import replace
+from dataclasses import replace  # FORK
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -104,7 +104,7 @@ from .const import (
     CONF_EXPAND_LIGHT_GROUPS,
     CONF_INCLUDE_CONFIG_IN_ATTRIBUTES,
     CONF_INITIAL_TRANSITION,
-    CONF_INTENSITY_FLOOR,
+    CONF_INTENSITY_FLOOR,  # FORK
     CONF_INTERCEPT,
     CONF_INTERVAL,
     CONF_LIGHTS,
@@ -139,14 +139,14 @@ from .const import (
     CONF_TRANSITION,
     CONF_TURN_ON_LIGHTS,
     CONF_USE_DEFAULTS,
-    DEFAULT_INTENSITY,
+    DEFAULT_INTENSITY,  # FORK
     DOMAIN,
     EXTRA_VALIDATION,
     ICON_BRIGHTNESS,
     ICON_COLOR_TEMP,
     ICON_MAIN,
     ICON_SLEEP,
-    PENDING_INTENSITY,
+    PENDING_INTENSITY,  # FORK
     SERVICE_CHANGE_SWITCH_SETTINGS,
     SLEEP_MODE_SWITCH,
     TURNING_OFF_DELAY,
@@ -902,10 +902,10 @@ class AdaptiveSwitch(SwitchEntity, RestoreEntity):
         self._configured_lights: list[str] = list(data[CONF_LIGHTS])
         self.lights: list[str] = []
 
-        # Needed to find the value the number entity may have left behind.
+        # FORK: needed to find the value the number entity may have left behind.
         self._config_entry_id = config_entry.entry_id
 
-        # Set before _set_changeable_settings, which builds SunLightSettings.
+        # FORK: set before _set_changeable_settings, which builds SunLightSettings.
         # The number entity restores the real value and pushes it in once it is
         # added; rebuilding the settings later must not drop it, which is why it
         # lives on the switch rather than only inside SunLightSettings.
@@ -1038,8 +1038,8 @@ class AdaptiveSwitch(SwitchEntity, RestoreEntity):
             brightness_mode_time_dark=data[CONF_BRIGHTNESS_MODE_TIME_DARK],
             brightness_mode_time_light=data[CONF_BRIGHTNESS_MODE_TIME_LIGHT],
             timezone=zoneinfo.ZoneInfo(self.hass.config.time_zone),
-            intensity=self._intensity,
-            intensity_floor=data[CONF_INTENSITY_FLOOR],
+            intensity=self._intensity,  # FORK
+            intensity_floor=data[CONF_INTENSITY_FLOOR],  # FORK
         )
         _LOGGER.debug(
             "%s: Set switch settings for lights '%s'. now using data: '%s'",
@@ -1077,7 +1077,7 @@ class AdaptiveSwitch(SwitchEntity, RestoreEntity):
 
     async def async_added_to_hass(self) -> None:
         """Call when entity about to be added to hass."""
-        # The number platform may have been set up first, in which case it
+        # FORK: the number platform may have been set up first, in which case it
         # left its restored intensity here because this switch did not exist yet.
         # Take it before the first adaptation, so a restart never comes back at
         # full intensity for one interval.
@@ -1248,8 +1248,8 @@ class AdaptiveSwitch(SwitchEntity, RestoreEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the attributes of the switch."""
         extra_state_attributes: dict[str, Any] = {"configuration": self._config}
-        extra_state_attributes["intensity"] = self._intensity
-        # The floor actually in use, which `transition_until_sleep` can
+        extra_state_attributes["intensity"] = self._intensity  # FORK
+        # FORK: the floor actually in use, which `transition_until_sleep` can
         # force to "sleep" regardless of the configured `intensity_floor`.
         extra_state_attributes["intensity_floor"] = (
             "sleep" if self._sun_light_settings.intensity_floor_is_sleep else "minimum"
@@ -1561,7 +1561,7 @@ class AdaptiveSwitch(SwitchEntity, RestoreEntity):
             )
 
     async def async_set_intensity(self, value: float, *, adapt: bool = True) -> None:
-        """Set the intensity dial and re-adapt immediately.
+        """FORK: set the intensity dial and re-adapt immediately.
 
         ``SunLightSettings`` is a frozen dataclass rebuilt by
         ``_set_changeable_settings``, so the value is kept on the switch and

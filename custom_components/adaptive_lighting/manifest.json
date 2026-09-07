@@ -1,12 +1,12 @@
 {
   "domain": "adaptive_lighting",
-  "name": "Adaptive Lighting",
+  "name": "Adaptive Lighting (with intensity)",
   "codeowners": ["@basnijholt", "@RubenKelevra", "@th3w1zard1", "@protyposis"],
   "config_flow": true,
   "dependencies": ["light"],
-  "documentation": "https://github.com/basnijholt/adaptive-lighting#readme",
+  "documentation": "https://github.com/ahmadtawakol/adaptive-lighting-intensity#readme",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/basnijholt/adaptive-lighting/issues",
+  "issue_tracker": "https://github.com/ahmadtawakol/adaptive-lighting-intensity/issues",
   "requirements": ["ulid-transform"],
-  "version": "1.32.0"
+  "version": "1.32.0+intensity1"
 }
