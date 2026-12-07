@@ -32,8 +32,9 @@ refresh group membership or predict targets a disabled profile would use after
 being enabled. It does not create live sensors; existing switch attributes
 remain the interface for automations.
 The reported last adaptation values are the shared manager's latest retained
-value for each attribute. They can come from different commands and do not
-represent one sent command or the current desired state.
+brightness, color, and transition values. Only the latest color target is
+retained. The values can come from different commands and do not represent
+one sent command or the current desired state.
 
 <!-- OUTPUT:END -->
 
@@ -51,7 +52,9 @@ If lights stop adapting after you turn them on with a physical switch or a Zigbe
 
 To adapt these turn-ons while still detecting later manual changes, enable `detect_non_ha_changes` and leave `manual_control_on_external_turn_on` disabled. This requires the light integration to report its state reliably. If you want Adaptive Lighting to keep adapting regardless of manual changes, disable `take_over_control` along with the options that require it: `detect_non_ha_changes`, `adapt_only_on_bare_turn_on`, and `manual_control_on_external_turn_on`.
 
-This explains the physical-switch case in [#1056](https://github.com/basnijholt/adaptive-lighting/issues/1056), but not every report in that thread. If the light is not listed in `manual_control`, include diagnostics and debug logs from the failed turn-on when reporting it. Lights returning from `unavailable` after a power cut are a separate case from an `off` to `on` state change.
+This explains the physical-switch case in [#1056](https://github.com/basnijholt/adaptive-lighting/issues/1056), but not every report in that thread. If the light is not listed in `manual_control`, include diagnostics and debug logs from the failed turn-on when reporting it. When a light returns directly from `unavailable` to `on`, Adaptive Lighting resumes eligible adaptation after `adapt_delay`, using `initial_transition`. Reconnection preserves existing manual overrides and their reset timeouts; it does not start a new adaptation cycle with `only_once`. A light still transitioning may wait until the next interval. A recent turn-off fade still prevents adaptation unless a newer turn-on targets that same light or group.
+
+With `detect_non_ha_changes: true`, changed power-on brightness or color still follows normal manual-change detection and may pause adaptation. Availability alone cannot distinguish a physical power cycle from a temporary connection loss, so reconnection does not clear manual control or solve every power-cycle reset request in [#307](https://github.com/basnijholt/adaptive-lighting/issues/307).
 
 #### :bulb: Lights Not Responding or Turning On by Themselves
 
@@ -68,6 +71,27 @@ In case lights are suddenly turning on by themselves, this is most likely due to
 To prevent adapting in cases *where the state of the light is suddenly "on" and only adapt if there is an associated `light.turn_on` service call*, set `detect_non_ha_changes: false`.
 
 To keep detecting manual changes to lights that are already on while leaving unmatched `off` to `on` state events unchanged, enable `manual_control_on_external_turn_on`. Matching uses the exact context of the most recently recorded `light.turn_on` call. Some integrations replace or omit that context, so Adaptive Lighting cannot distinguish every physical versus Home Assistant turn-on source.
+
+#### Color-temperature lights incorrectly detected as manually controlled
+
+Some integrations report a requested color temperature as RGB/HS instead of
+reporting the active color-temperature mode. With `detect_non_ha_changes: true`,
+that representation change alone normally counts as manual control, even if the
+reported color is equivalent.
+
+For those lights, set `detect_color_mode_changes: false` in their Adaptive
+Lighting instance's advanced settings. Brightness and meaningful color changes
+are still detected using the existing comparison tolerances; this does **not**
+disable external-change detection. The default is `true`, preserving detection
+of external scenes that change only the color mode. Disabling the option also
+means an intentional mode-only change to an equivalent color is ignored.
+
+This setting applies to the whole instance. Use separate instances for different
+lights; if two instances share a light, a stricter instance can still mark it as
+manually controlled. Changing this setting with
+`adaptive_lighting.change_switch_settings` preserves existing manual-control
+flags. Saving changes in Advanced Settings reloads the entry; restoring an
+enabled switch clears those flags. Neither method corrects inaccurate readback.
 
 #### :signal_strength: WiFi Networks
 

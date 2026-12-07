@@ -1,10 +1,15 @@
 """Tests for Adaptive Lighting integration."""
 
+import asyncio
+from unittest.mock import patch
+
 import pytest
 import voluptuous.error
 from homeassistant.components import adaptive_lighting
 from homeassistant.components.adaptive_lighting.const import (
+    ATTR_ADAPTIVE_LIGHTING_MANAGER,
     CONF_LIGHTS,
+    CONF_TURN_ON_LIGHTS,
     DEFAULT_NAME,
     SERVICE_APPLY,
     SERVICE_CHANGE_SWITCH_SETTINGS,
@@ -12,13 +17,28 @@ from homeassistant.components.adaptive_lighting.const import (
     UNDO_UPDATE_LISTENER,
 )
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, CONF_NAME
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import service
+from homeassistant.helpers import entity_registry, service
 from homeassistant.setup import async_setup_component
 
-from tests.common import MockConfigEntry
+# HA 2026.11 moved the test helpers from `tests` into the `pytest_homeassistant` package.
+try:
+    from pytest_homeassistant.common import MockConfigEntry
+except ImportError:
+    from tests.common import MockConfigEntry
+
+# HA 2026.11 validates service targets with probatio instead of voluptuous.
+try:
+    from probatio.error import Invalid as ProbatioInvalid
+
+    INVALID_ERRORS: tuple[type[Exception], ...] = (
+        voluptuous.error.Invalid,
+        ProbatioInvalid,
+    )
+except ImportError:
+    INVALID_ERRORS = (voluptuous.error.Invalid,)
 
 
 async def test_setup_with_config(hass):
@@ -62,6 +82,81 @@ async def test_unload_entry(hass):
 
     assert entry.state == ConfigEntryState.NOT_LOADED
     assert adaptive_lighting.DOMAIN not in hass.data
+
+
+async def test_failed_unload_retains_entry_and_update_listener(hass):
+    """A failed platform unload must leave the existing entry active."""
+    entry = MockConfigEntry(
+        domain=adaptive_lighting.DOMAIN,
+        data={CONF_NAME: DEFAULT_NAME},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    data = hass.data[adaptive_lighting.DOMAIN]
+    entry_data = data[entry.entry_id]
+    undo_listener = entry_data[UNDO_UPDATE_LISTENER]
+    with (
+        patch.object(
+            hass.config_entries,
+            "async_forward_entry_unload",
+            return_value=False,
+        ),
+        patch.dict(
+            entry_data,
+            {UNDO_UPDATE_LISTENER: lambda: pytest.fail("listener removed")},
+        ),
+    ):
+        assert await adaptive_lighting.async_unload_entry(hass, entry) is False
+        assert data[entry.entry_id] is entry_data
+    assert entry_data[UNDO_UPDATE_LISTENER] is undo_listener
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_last_unload_disables_manager_after_yaml_import(hass):
+    """Disable the old manager but keep the YAML entry reloadable."""
+    domain = adaptive_lighting.DOMAIN
+    assert await async_setup_component(
+        hass,
+        domain,
+        {domain: {CONF_NAME: DEFAULT_NAME}},
+    )
+    await hass.async_block_till_done()
+    (entry,) = hass.config_entries.async_entries(domain)
+    manager = hass.data[domain][ATTR_ADAPTIVE_LIGHTING_MANAGER]
+    number_id = "number.adaptive_lighting_default_intensity"
+    registry = entity_registry.async_get(hass)
+    assert registry.async_get(number_id).disabled
+    assert hass.states.get(number_id) is None
+    with patch.object(manager, "disable", wraps=manager.disable) as disable:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+    disable.assert_called_once()
+    assert hass.states.get(number_id) is None
+    assert hass.data[domain] == {"__yaml__": {DEFAULT_NAME}}
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state == ConfigEntryState.LOADED
+    assert hass.data[domain][ATTR_ADAPTIVE_LIGHTING_MANAGER] is not manager
+    assert registry.async_get(number_id).disabled
+    assert hass.states.get(number_id) is None
+
+
+async def test_deleted_yaml_entry_does_not_create_entities(hass):
+    """A stale import is removed outside the config entry's setup lock."""
+    domain = adaptive_lighting.DOMAIN
+    entry = MockConfigEntry(
+        domain=domain,
+        data={CONF_NAME: DEFAULT_NAME},
+        unique_id=DEFAULT_NAME,
+        source=SOURCE_IMPORT,
+    )
+    entry.add_to_hass(hass)
+    async with asyncio.timeout(2):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert not hass.config_entries.async_entries(domain)
+    assert hass.states.get("number.adaptive_lighting_default_intensity") is None
+    assert domain not in hass.data
 
 
 async def test_services_survive_entry_unload_and_reload(hass):
@@ -176,12 +271,29 @@ async def test_change_switch_settings_requires_entity_target(hass):
     assert await hass.config_entries.async_setup(entry.entry_id)
 
     with pytest.raises(
-        voluptuous.error.MultipleInvalid,
-        match=r"must contain at least one of entity_id.*area_id",
+        INVALID_ERRORS,
+        match=r"at least one of .*entity_id.*area_id",
     ):
         await hass.services.async_call(
             adaptive_lighting.DOMAIN,
             SERVICE_CHANGE_SWITCH_SETTINGS,
             {},
+            blocking=True,
+        )
+
+
+async def test_change_switch_settings_rejects_turn_on_lights(hass):
+    """Turning on lights is supported by apply, not change_switch_settings."""
+    domain = adaptive_lighting.DOMAIN
+    entry = MockConfigEntry(domain=domain, data={CONF_NAME: DEFAULT_NAME})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    switch = hass.data[domain][entry.entry_id][SWITCH_DOMAIN]
+    with pytest.raises(INVALID_ERRORS, match=CONF_TURN_ON_LIGHTS):
+        await hass.services.async_call(
+            domain,
+            SERVICE_CHANGE_SWITCH_SETTINGS,
+            {ATTR_ENTITY_ID: switch.entity_id, CONF_TURN_ON_LIGHTS: True},
             blocking=True,
         )
